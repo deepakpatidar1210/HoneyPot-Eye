@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelNet v2 — Blue-Team SOC Platform</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='soc.css') }}">
+</head>
+<body data-api-url="{{ api_url }}" data-lab-url="{{ lab_url }}">
+  <!-- Login Gate -->
+  <div id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="logo-mark">&#x25C8;</div>
+      <h1>SentinelNet <span>v2 SOC</span></h1>
+      <p class="muted">Blue-Team Monitoring, Case Management &amp; Threat Intelligence</p>
+      <form id="login-form">
+        <label>Email<input id="login-email" type="email" value="admin@sentinelnet.local" required></label>
+        <label>Password<input id="login-password" type="password" value="Admin@123!" required></label>
+        <div id="login-error" class="err-msg hidden"></div>
+        <button type="submit" class="btn btn-primary w-full">Sign In to SOC</button>
+      </form>
+      <div class="demo-creds">
+        <button class="btn btn-ghost btn-sm" data-quick="admin">Demo Admin</button>
+        <button class="btn btn-ghost btn-sm" data-quick="analyst">Demo Analyst</button>
+        <button class="btn btn-ghost btn-sm" data-quick="viewer">Demo Viewer</button>
+      </div>
+      <p class="tiny muted">Separate Lab Website: <a href="{{ lab_url }}" target="_blank" rel="noopener">{{ lab_url }}</a></p>
+    </div>
+  </div>
+
+  <!-- Main SOC Shell -->
+  <div id="soc-app" class="hidden">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo-mark sm">&#x25C8;</div>
+        <div>
+          <h1>SentinelNet <span>v2 SOC</span></h1>
+          <p class="tiny muted" id="backend-meta">Connecting to Collector API…</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <select id="source-filter" class="select-sm" title="Separate live sensor traffic from Lab simulations">
+          <option value="all">Source: All Telemetry</option>
+          <option value="live_sensor">Source: Live Sensors Only</option>
+          <option value="lab_simulation">Source: Lab Simulation Only</option>
+        </select>
+        <a class="btn btn-lab btn-sm" href="{{ lab_url }}" target="_blank" rel="noopener">&#x26A1; Open Lab Portal &#x2197;</a>
+        <span class="user-pill" id="user-pill">SOC</span>
+        <button class="btn btn-ghost btn-sm" id="btn-logout">Logout</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="overview">Overview</button>
+      <button class="tab" data-tab="alerts">Alerts <span id="nav-alert-badge" class="nav-badge">0</span></button>
+      <button class="tab" data-tab="cases">Incident Cases</button>
+      <button class="tab" data-tab="replay">Session Replay</button>
+      <button class="tab" data-tab="rules">MITRE &amp; YAML Rules</button>
+      <button class="tab" data-tab="iocs">IOCs &amp; Exports</button>
+    </nav>
+
+    <main class="container">
+      <section class="kpi-grid">
+        <div class="kpi"><span>Total Events</span><strong id="k-events">0</strong></div>
+        <div class="kpi"><span>Live Sensor</span><strong id="k-live" class="ok">0</strong></div>
+        <div class="kpi"><span>Lab Simulation</span><strong id="k-lab" class="warn">0</strong></div>
+        <div class="kpi"><span>Unique IPs</span><strong id="k-ips">0</strong></div>
+        <div class="kpi crit"><span>Open Alerts</span><strong id="k-alerts">0</strong></div>
+        <div class="kpi"><span>Open Cases</span><strong id="k-cases">0</strong></div>
+      </section>
+
+      <!-- Overview -->
+      <section id="tab-overview" class="panel active">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-h"><h2>Service Telemetry</h2><span class="badge" id="live-status">SSE Live</span></div>
+            <div id="service-bars" class="bars"></div>
+            <div class="sev-row" id="sev-row"></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h2>Attacker Profiles</h2><span class="badge">Cross-Service Correlated</span></div>
+            <div id="profiles-list" class="stack"></div>
+          </div>
+        </div>
+        <div class="card mt">
+          <div class="card-h"><h2>Live Event Stream</h2><span class="badge">Real-Time SSE</span></div>
+          <div id="live-feed" class="feed"></div>
+        </div>
+      </section>
+
+      <!-- Alerts -->
+      <section id="tab-alerts" class="panel">
+        <div class="card">
+          <div class="card-h"><h2>High &amp; Critical Alerts</h2><span class="badge">Webhook-Ready Engine</span></div>
+          <div id="alerts-list" class="stack"></div>
+        </div>
+      </section>
+
+      <!-- Cases -->
+      <section id="tab-cases" class="panel">
+        <div class="grid-2-narrow">
+          <div class="card">
+            <div class="card-h"><h2>Create Incident Case</h2><span class="badge">Analyst / Admin</span></div>
+            <form id="case-form" class="form-stack">
+              <input id="case-title" placeholder="Case title (e.g. Redis miner probe)" required>
+              <input id="case-ip" placeholder="Attacker IP (e.g. 203.0.113.105)" required>
+              <select id="case-severity">
+                <option value="critical">Critical</option>
+                <option value="high" selected>High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+              <textarea id="case-summary" rows="3" placeholder="Investigation summary…"></textarea>
+              <button type="submit" class="btn btn-primary btn-sm">Create Case</button>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-h"><h2>Active Cases</h2></div>
+            <div id="cases-list" class="stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Replay -->
+      <section id="tab-replay" class="panel">
+        <div class="grid-2-narrow">
+          <div class="card">
+            <div class="card-h"><h2>Sessions</h2></div>
+            <div id="sessions-list" class="stack scroll-md"></div>
+          </div>
+          <div class="card">
+            <div class="card-h">
+              <div><h2>Session Replay</h2><p class="tiny muted" id="replay-meta">Select a session</p></div>
+              <div class="btn-row">
+                <button class="btn btn-primary btn-sm" id="r-play">Play</button>
+                <button class="btn btn-ghost btn-sm" id="r-pause">Pause</button>
+                <button class="btn btn-ghost btn-sm" id="r-step">Step</button>
+                <button class="btn btn-ghost btn-sm" id="r-reset">Reset</button>
+              </div>
+            </div>
+            <div id="replay-term" class="terminal"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MITRE & YAML Rules -->
+      <section id="tab-rules" class="panel">
+        <div class="card">
+          <div class="card-h"><h2>MITRE ATT&amp;CK Heat Map</h2><span class="badge">Auto-Mapped from YAML</span></div>
+          <div id="mitre-grid" class="heat-grid"></div>
+        </div>
+        <div class="card mt">
+          <div class="card-h">
+            <h2>Loaded Detection Rules (rules/*.yml)</h2>
+            <button class="btn btn-ghost btn-sm" id="btn-reload-rules">Reload Rules (Admin)</button>
+          </div>
+          <div class="table-wrap">
+            <table class="tbl"><thead><tr><th>ID</th><th>Title</th><th>MITRE</th><th>Tactic</th><th>Severity</th><th>File</th></tr></thead><tbody id="rules-tbody"></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- IOCs -->
+      <section id="tab-iocs" class="panel">
+        <div class="card">
+          <div class="card-h">
+            <h2>Threat Intelligence Exports (Filtered by Source Toggle)</h2>
+            <div class="btn-row">
+              <button class="btn btn-primary btn-sm" data-exp="stix">STIX 2.1 JSON</button>
+              <button class="btn btn-primary btn-sm" data-exp="yara">YARA Rules</button>
+              <button class="btn btn-ghost btn-sm" data-exp="blocklist">Blocklist (Admin)</button>
+            </div>
+          </div>
+          <pre id="exp-preview" class="code">Select an export button above to fetch authenticated threat intelligence.</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='soc.js') }}"></script>
+</body>
+</html>

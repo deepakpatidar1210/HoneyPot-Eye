@@ -1,0 +1,50 @@
+services:
+  - type: web
+    name: sentinelnet-v2-api
+    env: docker
+    dockerfilePath: ./services/api/Dockerfile
+    dockerContext: .
+    plan: free
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SENSOR_API_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: "*"
+      # Optional: attach free Neon/Supabase Postgres and Upstash Redis URLs
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: ALERT_WEBHOOK_URL
+        sync: false
+
+  - type: web
+    name: sentinelnet-v2-soc
+    env: docker
+    dockerfilePath: ./services/soc_ui/Dockerfile
+    dockerContext: .
+    plan: free
+    envVars:
+      - key: PUBLIC_API_URL
+        value: https://sentinelnet-v2-api.onrender.com
+      - key: PUBLIC_LAB_URL
+        value: https://sentinelnet-v2-lab.onrender.com
+
+  - type: web
+    name: sentinelnet-v2-lab
+    env: docker
+    dockerfilePath: ./services/lab_portal/Dockerfile
+    dockerContext: .
+    plan: free
+    envVars:
+      - key: API_COLLECTOR_URL
+        value: https://sentinelnet-v2-api.onrender.com
+      - key: PUBLIC_SOC_URL
+        value: https://sentinelnet-v2-soc.onrender.com
+      - key: SENSOR_API_KEY
+        fromService:
+          type: web
+          name: sentinelnet-v2-api
+          envVarKey: SENSOR_API_KEY

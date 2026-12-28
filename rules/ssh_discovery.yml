@@ -1,0 +1,56 @@
+rules:
+  - id: ssh_brute_force
+    title: SSH Credential Brute Force
+    mitre_id: T1110
+    tactic: Credential Access
+    severity: medium
+    kill_chain: Credential Access
+    match_actions: [auth_attempt]
+
+  - id: valid_account_login
+    title: Valid Account Decoy Login
+    mitre_id: T1078
+    tactic: Initial Access
+    severity: medium
+    kill_chain: Initial Access
+    match_actions: [auth_success]
+
+  - id: network_service_discovery
+    title: Network Service Connection Probe
+    mitre_id: T1046
+    tactic: Discovery
+    severity: low
+    kill_chain: Reconnaissance
+    match_actions: [connect]
+
+  - id: account_discovery
+    title: Account Discovery
+    mitre_id: T1087
+    tactic: Discovery
+    severity: medium
+    kill_chain: Discovery
+    pattern: "(/etc/passwd|/etc/shadow|\\bwhoami\\b|\\bid\\b|SELECT.+mysql\\.user)"
+
+  - id: system_info_discovery
+    title: System Information Discovery
+    mitre_id: T1082
+    tactic: Discovery
+    severity: low
+    kill_chain: Discovery
+    pattern: "(\\buname\\b|\\bhostname\\b|/etc/os-release|\\bINFO\\b)"
+
+  - id: network_config_discovery
+    title: Network Configuration Discovery
+    mitre_id: T1016
+    tactic: Discovery
+    severity: low
+    kill_chain: Discovery
+    pattern: "(\\bifconfig\\b|\\bip\\s+addr\\b|\\bnetstat\\b|\\bss\\s+-)"
+
+  - id: process_discovery
+    title: Process Discovery
+    mitre_id: T1057
+    tactic: Discovery
+    severity: low
+    kill_chain: Discovery
+    pattern: "(\\bps\\b|\\btop\\b|\\bhtop\\b)"

@@ -1,0 +1,88 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: sentinelnet
+      POSTGRES_USER: sentinelnet
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentinelnet_pass}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentinelnet"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://sentinelnet:${POSTGRES_PASSWORD:-sentinelnet_pass}@postgres:5432/sentinelnet
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:-change-this-jwt-secret-in-production-32b}
+      SENSOR_API_KEY: ${SENSOR_API_KEY:-change-this-sensor-api-key}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      CORS_ORIGINS: "*"
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  sensors:
+    build:
+      context: .
+      dockerfile: services/sensors/Dockerfile
+    environment:
+      SENSORS_HOST: "0.0.0.0"
+      API_COLLECTOR_URL: http://api:8000
+      SENSOR_API_KEY: ${SENSOR_API_KEY:-change-this-sensor-api-key}
+      SENSOR_ID: edge-docker-01
+    ports:
+      - "127.0.0.1:2222:2222"
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:2121:2121"
+      - "127.0.0.1:4450:4450"
+      - "127.0.0.1:3307:3307"
+      - "127.0.0.1:6380:6380"
+    depends_on:
+      - api
+
+  soc-ui:
+    build:
+      context: .
+      dockerfile: services/soc_ui/Dockerfile
+    environment:
+      PUBLIC_API_URL: http://localhost:8000
+      PUBLIC_LAB_URL: http://localhost:5002
+    ports:
+      - "5001:5001"
+    depends_on:
+      - api
+
+  lab-portal:
+    build:
+      context: .
+      dockerfile: services/lab_portal/Dockerfile
+    environment:
+      API_COLLECTOR_URL: http://api:8000
+      SENSOR_API_KEY: ${SENSOR_API_KEY:-change-this-sensor-api-key}
+      PUBLIC_SOC_URL: http://localhost:5001
+    ports:
+      - "5002:5002"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

@@ -1,0 +1,32 @@
+rules:
+  - id: active_scanning
+    title: Active Web / Port Scanning
+    mitre_id: T1595
+    tactic: Reconnaissance
+    severity: low
+    kill_chain: Reconnaissance
+    pattern: "(nikto|nmap|masscan|zmap|sqlmap)"
+
+  - id: app_layer_protocol
+    title: Application Layer Protocol
+    mitre_id: T1071
+    tactic: Command and Control
+    severity: low
+    kill_chain: Reconnaissance
+    match_actions: [http_request]
+
+  - id: exploit_public_app
+    title: Exploit Public-Facing Application Probe
+    mitre_id: T1190
+    tactic: Initial Access
+    severity: high
+    kill_chain: Initial Access
+    pattern: "(union\\s+select|' or '1'='1|\\.\\./\\.\\./|wp-login|phpmyadmin|\\.env|jndi:)"
+
+  - id: web_shell_persistence
+    title: Web Shell / Server Software Component
+    mitre_id: T1505
+    tactic: Persistence
+    severity: critical
+    kill_chain: Persistence
+    pattern: "(shell\\.php|cmd\\.php|c99|r57|webshell|base64_decode)"

@@ -1,0 +1,41 @@
+rules:
+  - id: remote_service_exploit
+    title: Exploitation of Remote Services Probe
+    mitre_id: T1210
+    tactic: Lateral Movement
+    severity: critical
+    kill_chain: Lateral Movement
+    match_actions: [exploit_probe]
+    pattern: "(ms17-010|eternalblue|trans2|smb_ms17)"
+
+  - id: network_share_discovery
+    title: Network Share Discovery
+    mitre_id: T1135
+    tactic: Discovery
+    severity: medium
+    kill_chain: Discovery
+    pattern: "(ADMIN\\$|C\\$|IPC\\$|TREE_CONNECT|net\\s+share)"
+
+  - id: resource_hijacking_miner
+    title: Resource Hijacking (Cryptominer Abuse)
+    mitre_id: T1496
+    tactic: Impact
+    severity: critical
+    kill_chain: Impact
+    pattern: "(xmrig|stratum\\+tcp|minerd|kinsing|SLAVEOF|REPLICAOF|CONFIG\\s+SET\\s+dir)"
+
+  - id: unsecured_credentials
+    title: Unsecured Credentials Discovery
+    mitre_id: T1552
+    tactic: Credential Access
+    severity: high
+    kill_chain: Credential Access
+    pattern: "(id_rsa|wp-config\\.php|SHOW\\s+DATABASES|CONFIG\\s+GET\\s+requirepass)"
+
+  - id: alternative_protocol_transfer
+    title: File Staging / Alternative Protocol Transfer
+    mitre_id: T1048
+    tactic: Exfiltration
+    severity: high
+    kill_chain: Exfiltration
+    pattern: "(STOR\\s+|RETR\\s+|UPLOAD)"
