@@ -1,69 +1,125 @@
-# SentinelNet v2 — Multi-Service Honeypot & SOC Platform
+# SentinelNet v2: Multi-Service Honeypot and SOC Platform
 
-A properly separated, enterprise-style **deception & threat-intelligence platform** with **two independent websites** (`Blue-Team SOC` and `Purple-Team Lab Portal`), an **isolated 6-service honeypot sensor network**, a **JWT/RBAC Collector API**, **Sigma-style YAML detection rules**, **Incident Case Management**, **Discord/Slack webhook alerting**, **PostgreSQL + Redis Streams** support, and **Docker Compose / Render** deployment.
+SentinelNet v2 is a deception and monitoring platform built with Python and Flask. It runs decoy network services, records what is done to them, classifies each event with YAML detection rules mapped to MITRE ATT&CK, and shows the results in a Security Operations Center (SOC) dashboard.
+
+It is a learning and portfolio project, not a production security product.
+
+## Components
+
+| Component | Port | Purpose |
+| --- | --- | --- |
+| Collector API (`services/api`) | 8000 | Receives events, applies rules, stores data, handles login and roles |
+| SOC dashboard (`services/soc_ui`) | 5001 | Alerts, cases, session replay, MITRE heat map, exports |
+| Lab portal (`services/lab_portal`) | 5002 | Decoy shop (“NovaStore”) for safe attack simulation |
+| Sensors (`services/sensors`) | see below | Six low-interaction decoy TCP services |
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    LAB["Lab Portal Website<br/>:5002 (Attacker View)<br/>source=lab_simulation"]
-    SENS["6 Isolated Sensors<br/>SSH/HTTP/FTP/SMB/MySQL/Redis<br/>source=live_sensor"]
-    API["Core Collector API<br/>:8000 · X-Sensor-Key<br/>JWT/RBAC · YAML Rules"]
-    DB[("PostgreSQL 16<br/>(or SQLite WAL locally)")]
-    Q["Redis 7 Streams<br/>(or Memory Queue locally)"]
-    WH["Discord / Slack Webhook<br/>(High/Critical Alerts)"]
-    SOC["Blue-Team SOC Website<br/>:5001 · Login · Cases<br/>Replay · MITRE · IOCs"]
-
-    LAB -->|"POST /api/ingest"| API
-    SENS -->|"POST /api/ingest"| API
-    API --> DB
-    API --> Q
-    API --> WH
-    Q -->|"SSE /api/stream"| SOC
-    DB --> SOC
+    SENS[Sensors x6] -->|POST /api/ingest| API[Collector API]
+    LAB[Lab portal] -->|POST /api/ingest| API
+    API --> RULES[YAML rule engine]
+    API --> DB[(SQLite or PostgreSQL)]
+    API -->|high and critical| HOOK[Discord or Slack webhook]
+    API -->|Server-Sent Events| SOC[SOC dashboard]
+    SOC -->|REST with JWT| API
 ```
 
-## Key Architectural Improvements (Why v2 Exists)
-- **Zero Clutter:** Separate **Blue-Team SOC Website** (`:5001`) and separate **Purple-Team Lab Website** (`:5002`) — put them side-by-side during interviews!
-- **Strict Source Separation:** Every event is tagged `source=live_sensor` or `source=lab_simulation`. The SOC UI has a global filter so lab demos never pollute real blocklists or IOC exports.
-- **Sensor Isolation:** Honeypot sensors have **zero database access** and **zero JWT secrets** — they emit JSON strictly over HTTP with `X-Sensor-Key`.
-- **Auth & RBAC:** PBKDF2-SHA256 hashed passwords + HS256 JWT tokens with `viewer` / `analyst` / `admin` role enforcement.
-- **Sigma-Style YAML Rules:** Detection rules live in `rules/*.yml` and reload dynamically (`POST /api/rules/reload`).
-- **Case Management & Alerting:** Create incident cases from attacker IPs, track `open → investigating → mitigated → closed`, acknowledge alerts, and trigger optional webhooks via `ALERT_WEBHOOK_URL`.
+Sensors and the lab portal never touch the database. They send JSON to the API, authenticated with the `X-Sensor-Key` header. Every event is tagged `live_sensor` or `lab_simulation`.
 
-## Demo Credentials (SOC Website `:5001`)
-| Role | Email | Password | Permissions |
-| --- | --- | --- | --- |
-| **Admin** | `admin@sentinelnet.local` | `Admin@123!` | Full access + Reload Rules + Blocklist Export |
-| **Analyst** | `analyst@sentinelnet.local` | `Analyst@123!` | Cases, Alert Ack, STIX/YARA Exports |
-| **Viewer** | `viewer@sentinelnet.local` | `Viewer@123!` | Read-only monitoring & Session Replay |
+## Sensors
 
-## Quick Start (Local — No Docker Needed)
-```powershell
-cd sentinelnet-v2
+| Service | Port | What it records |
+| --- | --- | --- |
+| SSH-like | 2222 | Client banner; over plain TCP, also credentials and commands in a fake shell |
+| HTTP | 8080 | Method, path and User-Agent |
+| FTP | 2121 | Credentials and upload file names |
+| SMB-like | 4450 | First packet, share names and MS17-010 markers |
+| MySQL-like | 3307 | First client packet |
+| Redis-like | 6380 | Commands, including replication and miner indicators |
+
+## Features
+
+- 22 detection rules in `rules/*.yml`, reloadable at runtime
+- JWT authentication with `viewer`, `analyst` and `admin` roles
+- Attacker profiles with a risk score
+- Incident case tracking and alert acknowledgement
+- Session replay and live event feed
+- STIX 2.1, YARA and firewall blocklist exports
+- SQLite by default, PostgreSQL through `DATABASE_URL`
+
+## Run locally
+
+```bash
+git clone https://github.com/deepakpatidar1210/HoneyPot
+cd HoneyPot
+python -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
+pip install -r services/api/requirements.txt
 python run_local.py
 ```
-- **Blue-Team SOC Website:** http://127.0.0.1:5001
-- **Separate Lab Website:** http://127.0.0.1:5002
-- **Collector API & OpenAPI:** http://127.0.0.1:8000/api/openapi.json
 
-## Full Production Stack (Docker Compose)
+Open the dashboard at http://127.0.0.1:5001 and the lab portal at http://127.0.0.1:5002.
+
+## Run with Docker Compose
+
 ```bash
 docker compose up --build
 ```
-Starts `postgres:16-alpine`, `redis:7-alpine`, `api`, `sensors`, `soc-ui`, and `lab-portal`.
 
-## Free Cloud Deployment (3 Live URLs via Render Blueprint)
-Push `sentinelnet-v2/` to GitHub → **Render.com → New + → Blueprint** (`render.yaml`). It provisions:
-1. `sentinelnet-v2-api` (Collector API + Auth + Rules)
-2. `sentinelnet-v2-soc` (Blue-Team SOC Website)
-3. `sentinelnet-v2-lab` (Separate Lab Portal Website)
+This starts PostgreSQL, Redis and all four application services. Sensor ports are bound to `127.0.0.1` by default.
 
-*(Optional: attach free **Neon.tech / Supabase** PostgreSQL via `DATABASE_URL` and **Upstash** Redis via `REDIS_URL`.)*
+## Deploy on Render
 
-## Run Tests
-```powershell
+`render.yaml` deploys the API, dashboard and lab portal. The sensors need a host that accepts raw TCP connections, such as a dedicated virtual server.
+
+1. In Render, choose **New > Blueprint** and select the repository.
+2. Set `DATABASE_URL` to a PostgreSQL connection string. For a temporary demo, use `sqlite:////app/data/sentinelnet.db`.
+3. If your service URLs differ from those in `render.yaml`, update the URL variables.
+
+To connect sensors running elsewhere:
+
+```bash
+export API_COLLECTOR_URL=https://your-api.onrender.com
+export SENSOR_API_KEY=your-sensor-key
+export SENSORS_HOST=0.0.0.0      # only on a dedicated honeypot host
+python services/sensors/run_sensors.py
+```
+
+## Configuration
+
+| Variable | Used by | Meaning |
+| --- | --- | --- |
+| `DATABASE_URL` | API | Database connection |
+| `REDIS_URL` | API | Optional Redis Streams copy of events |
+| `JWT_SECRET` | API | Signs login tokens |
+| `SENSOR_API_KEY` | API, lab, sensors | Shared ingest key |
+| `ADMIN_PASSWORD`, `ANALYST_PASSWORD`, `VIEWER_PASSWORD` | API | Initial account passwords |
+| `ALERT_WEBHOOK_URL` | API | Optional alert notifications |
+| `SEED_DEMO_IF_EMPTY` | API | Set `false` to skip sample data |
+| `PUBLIC_API_URL`, `PUBLIC_LAB_URL` | Dashboard | Links to other services |
+| `API_COLLECTOR_URL`, `PUBLIC_SOC_URL` | Lab portal | Links to other services |
+
+Accounts are `admin@sentinelnet.local`, `analyst@sentinelnet.local` and `viewer@sentinelnet.local`. The development passwords are in `services/api/db.py`. Set your own before the first start; they are only applied when the accounts are created.
+
+## Tests
+
+```bash
 python -m unittest discover -s tests -v
 ```
 
-## Safety & Ethics Notice
-- Decoy SSH shells are strictly **in-memory** (zero OS command execution or outbound requests).
-- The Lab Portal never accepts arbitrary external IPs or URLs — it talks solely to your own authenticated Collector API.
+## Known limitations
+
+- The SSH sensor does not implement the SSH protocol, so real SSH clients are only logged as a connection.
+- Sensors are low-interaction. FTP uploads are not received, and the recorded hash is derived from the session and file name, not file content.
+- Country and city values are simulated, not real geolocation.
+- Sample data created on first start is tagged `live_sensor`.
+- The dashboard does not fully escape attribute values, so untrusted session IDs can lead to stored XSS. Fix this before exposing it to others.
+- The demo login buttons contain the development passwords.
+- Redis receives a copy of events, but the live feed uses an in-memory queue, so run a single API worker.
+- Without `DATABASE_URL`, the Docker image tries to write to `/data` and may fail to start.
+
+## Safety
+
+The fake shells are in memory and execute no system commands. Run internet-facing sensors only on an isolated host that holds no real data, and only where your provider allows it.
