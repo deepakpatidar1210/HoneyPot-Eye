@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 import threading
 import uuid
@@ -179,9 +180,9 @@ class Repository:
 
     def _ensure_default_users(self) -> None:
         defaults = [
-            ("admin@sentinelnet.local", "SOC Admin", "admin", "Admin@123!"),
-            ("analyst@sentinelnet.local", "SOC Analyst", "analyst", "Analyst@123!"),
-            ("viewer@sentinelnet.local", "Audit Viewer", "viewer", "Viewer@123!"),
+            ("admin@sentinelnet.local", "SOC Admin", "admin", os.getenv("ADMIN_PASSWORD", "Admin@123!")),
+            ("analyst@sentinelnet.local", "SOC Analyst", "analyst", os.getenv("ANALYST_PASSWORD", "Analyst@123!")),
+            ("viewer@sentinelnet.local", "Audit Viewer", "viewer", os.getenv("VIEWER_PASSWORD", "Viewer@123!")),
         ]
         for email, name, role, pwd in defaults:
             if not self.get_user_by_email(email):
